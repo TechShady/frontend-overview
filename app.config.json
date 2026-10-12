@@ -3,7 +3,7 @@
   "environmentUrl": "https://guu84124.apps.dynatrace.com",
   "app": {
     "name": "Frontend Overview",
-    "version": "0.2.86",
+    "version": "0.2.92",
     "description": "Compare and contrast all web apps in the tenant.",
     "id": "my.frontend.overview.app",
     "icon": "./assets/icon.png",
@@ -20,7 +20,8 @@
       { "name": "state:user-app-states:read", "comment": "read user settings" },
       { "name": "state:user-app-states:write", "comment": "save user settings" },
       { "name": "state:app-states:read", "comment": "read shared app settings" },
-      { "name": "state:app-states:write", "comment": "save shared app settings" }
+      { "name": "state:app-states:write", "comment": "save shared app settings" },
+      { "name": "davis-copilot:conversations:execute", "comment": "Dynatrace Intelligence — Davis CoPilot generative analysis" }
     ],
     "functionSandbox": {}
   }
