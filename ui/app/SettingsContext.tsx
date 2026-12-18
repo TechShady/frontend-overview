@@ -116,6 +116,8 @@ type SettingsCtx = {
   subTabVisibility: Record<string, boolean>;
   toggleSubTab: (id: string) => void;
   resetSubTabVisibility: () => void;
+  dtIntelligenceEnabled: boolean;
+  setDtIntelligenceEnabled: (v: boolean) => void;
 };
 
 const SettingsContext = createContext<SettingsCtx | null>(null);
@@ -145,6 +147,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   const [industry, setIndustry] = useState<string>("");
   const [tabVisibility, setTabVisibility] = useState<Record<string, boolean>>(defaultTabVisibility);
   const [subTabVisibility, setSubTabVisibility] = useState<Record<string, boolean>>(defaultSubTabVisibility);
+  const [dtIntelligenceEnabled, setDtIntelligenceEnabled] = useState<boolean>(false);
 
   const tabVisState = useUserAppState({ key: TAB_VIS_KEY });
   const subTabVisState = useUserAppState({ key: SUB_TAB_VIS_KEY });
@@ -172,6 +175,7 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
       if (p.budgets) setBudgets({ ...DEFAULT_PERF_BUDGETS, ...p.budgets });
       if (p.gradeWeights) setGradeWeights({ ...DEFAULT_GRADE_WEIGHTS, ...p.gradeWeights });
       if (typeof p.industry === "string") setIndustry(p.industry);
+      if (typeof p.dtIntelligenceEnabled === "boolean") setDtIntelligenceEnabled(p.dtIntelligenceEnabled);
       if (p.webAppFilter) {
         const waf = p.webAppFilter;
         // Migrate old persisted format (single string → array)
@@ -203,8 +207,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
   }, [subTabVisibility]);
 
   useEffect(() => {
-    saveState({ key: PREFS_KEY, body: { value: JSON.stringify({ timeframeDays, refreshIntervalMs, budgets, webAppFilter, gradeWeights, industry }) } });
-  }, [timeframeDays, refreshIntervalMs, budgets, webAppFilter, gradeWeights, industry]);
+    saveState({ key: PREFS_KEY, body: { value: JSON.stringify({ timeframeDays, refreshIntervalMs, budgets, webAppFilter, gradeWeights, industry, dtIntelligenceEnabled }) } });
+  }, [timeframeDays, refreshIntervalMs, budgets, webAppFilter, gradeWeights, industry, dtIntelligenceEnabled]);
 
   const toggleTab = (name: string) => setTabVisibility((v) => ({ ...v, [name]: !v[name] }));
   const resetTabVisibility = () => setTabVisibility(defaultTabVisibility());
@@ -220,7 +224,8 @@ export const SettingsProvider: React.FC<{ children: React.ReactNode }> = ({ chil
     industry, setIndustry,
     tabVisibility, setTabVisibility, toggleTab, resetTabVisibility,
     subTabVisibility, toggleSubTab, resetSubTabVisibility,
-  }), [timeframeDays, webAppFilter, refreshIntervalMs, budgets, gradeWeights, industry, tabVisibility, subTabVisibility]);
+    dtIntelligenceEnabled, setDtIntelligenceEnabled,
+  }), [timeframeDays, webAppFilter, refreshIntervalMs, budgets, gradeWeights, industry, tabVisibility, subTabVisibility, dtIntelligenceEnabled]);
 
   return <SettingsContext.Provider value={value}>{children}</SettingsContext.Provider>;
 };

@@ -2243,7 +2243,7 @@ const NAV_FLOWS_TABS: { id: NavFlowsSubTab; label: string }[] = [
   { id: "replay", label: "Session Replay" },
 ];
 
-export const NavigationFlowsTab: React.FC = () => {
+export const NavigationFlowsTab: React.FC<{ onSubTabChange?: (id: string) => void }> = ({ onSubTabChange }) => {
   const [activeTab, setActiveTab] = useState<NavFlowsSubTab>("paths");
   const { timeframeDays, webAppFilter, subTabVisibility } = useSettings();
   const sel = webAppFilter.selected;
@@ -2255,7 +2255,7 @@ export const NavigationFlowsTab: React.FC = () => {
     const pages = (topPagesResult.data?.records ?? []) as any[];
     const txns = (transitionsResult.data?.records ?? []) as any[];
     const uniquePages = pages.length;
-    const totalSessions = txns.length; // each record = one session with multi-page path
+    const totalSessions = txns.length;
     const totalTransitions = txns.reduce((a: number, r: any) => a + Math.max(0, Number(r.pathLen ?? 1) - 1), 0);
     return { uniquePages, totalSessions, totalTransitions };
   }, [topPagesResult.data, transitionsResult.data]);
@@ -2268,17 +2268,21 @@ export const NavigationFlowsTab: React.FC = () => {
     NAV_FLOWS_TABS.filter(t => subTabVisibility[t.id] !== false),
   [subTabVisibility]);
 
-  // If the active sub-tab was hidden, switch to the first visible one
   const effectiveTab = visibleSubTabs.some(t => t.id === activeTab)
     ? activeTab
     : (visibleSubTabs[0]?.id ?? "paths") as NavFlowsSubTab;
+
+  const handleSubTabChange = useCallback((id: NavFlowsSubTab) => {
+    setActiveTab(id);
+    onSubTabChange?.(id);
+  }, [onSubTabChange]);
 
   return (
     <div>
       {aiPanel}
       {visibleSubTabs.length > 0 ? (
         <>
-          <SubTabBar tabs={visibleSubTabs} active={effectiveTab} onChange={setActiveTab} />
+          <SubTabBar tabs={visibleSubTabs} active={effectiveTab} onChange={handleSubTabChange} />
           {effectiveTab === "paths"  && <NavigationPathsSubTab />}
           {effectiveTab === "sankey" && <SankeySubTab />}
           {effectiveTab === "geo"    && <GeoHeatmapSubTab />}

@@ -29,6 +29,27 @@ const CODE: React.CSSProperties = {
 
 const SECTIONS: HelpSection[] = [
   {
+    id: "whats-new",
+    icon: "🆕",
+    title: "What's New",
+    content: (
+      <div style={SECTION_STYLE}>
+        {/* ── 2026-10-10 ── */}
+        <div style={{ padding: "12px 14px", background: "rgba(69,137,255,0.07)", border: "1px solid rgba(69,137,255,0.2)", borderRadius: 8, marginBottom: 16 }}>
+          <p style={{ margin: "0 0 6px", fontSize: 11, fontWeight: 700, color: "rgba(255,255,255,0.35)", letterSpacing: "0.6px", textTransform: "uppercase" }}>2026-10-10</p>
+          <p style={{ ...H3, marginBottom: 6 }}>AI Features Settings Section</p>
+          <p style={P}>A new <strong style={{ color: "#fff" }}>AI FEATURES</strong> section in Settings introduces two independent AI toggles — both default OFF.</p>
+          <ul style={UL}>
+            <li><strong style={{ color: "#fff" }}>AI Assist</strong> — Rule-based, deterministic analysis computed instantly from live Dynatrace data. No external AI calls, works offline, zero latency. The toggle controls whether the AI Assist button appears in the header.</li>
+            <li><strong style={{ color: "#fff" }}>Dynatrace Intelligence</strong> — Generative analysis via Davis CoPilot. Requires the <code style={CODE}>davis-copilot:conversations:execute</code> scope. Adds 2–5 s latency per tab.</li>
+          </ul>
+          <p style={{ ...H3, marginTop: 10, marginBottom: 6 }}>Dynatrace Intelligence Tab/Sub-Tab Awareness</p>
+          <p style={P}>Dynatrace Intelligence now automatically re-fires with a distinct, focused prompt whenever you switch tabs or sub-tabs. All 9 main tabs and all 5 Navigation &amp; Flows sub-tabs (Navigation Paths, Sankey, Geo Heatmap, Maps, Session Replay) each have their own dedicated analysis prompt — 13 unique contexts in total.</p>
+        </div>
+      </div>
+    ),
+  },
+  {
     id: "overview",
     icon: "📊",
     title: "What is Frontend Overview?",
@@ -302,7 +323,7 @@ const SECTIONS: HelpSection[] = [
 ];
 
 export function HelpModal({ onClose }: { onClose: () => void }) {
-  const [activeSection, setActiveSection] = useState("overview");
+  const [activeSection, setActiveSection] = useState("whats-new");
   const section = SECTIONS.find((s) => s.id === activeSection) ?? SECTIONS[0];
 
   return createPortal(
@@ -316,10 +337,10 @@ export function HelpModal({ onClose }: { onClose: () => void }) {
           </div>
           <div style={{ display: "flex", alignItems: "center", gap: 8 }}>
             <a
-              href="https://github.com/TechShady/frontend-overview/raw/main/USER_GUIDE.docx"
+              href="https://github.com/TechShady/frontend-overview/raw/main/USER_GUIDE.md"
               target="_blank"
               rel="noreferrer"
-              title="Download User Guide as Word document"
+              title="Download User Guide"
               style={{ background: "rgba(69,137,255,0.12)", border: "1px solid rgba(69,137,255,0.3)", borderRadius: 8, color: "#7ab4ff", fontSize: 13, padding: "8px 14px", cursor: "pointer", textDecoration: "none", fontWeight: 600 }}
             >
               📄 User Guide

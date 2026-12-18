@@ -1,0 +1,1 @@
+2026-08-15T06:11:24.562Z DEBUG [PLUGIN] Searching for configuration file

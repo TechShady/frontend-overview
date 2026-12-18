@@ -36,6 +36,7 @@ import { PersonaPickerModal } from "./components/PersonaPickerModal";
 import type { PersonaDef } from "./components/PersonaPickerModal";
 import { CorrelationsPanel, CorrelationsContext } from "./components/CorrelationsPanel";
 import { AIInsightsContext } from "./components/AIInsights";
+import { DTIntelligenceContext, DTIntelligenceButton, useDTIntelligence } from "./components/DynatraceIntelligence";
 import { HelpModal } from "./components/HelpModal";
 import appConfig from "../../app.config.json";
 
@@ -137,7 +138,10 @@ const AppHeader: React.FC<{
   webApps: { name: string; sessions: number }[];
   timeframeRaw: Timeframe | null;
   onChangeTimeframe: (tf: Timeframe | null) => void;
-}> = ({ onOpenHelp, onOpenSettings, aiOpen, onToggleAI, webApps, timeframeRaw, onChangeTimeframe }) => {
+  dtOpen?: boolean;
+  onDtToggle?: () => void;
+  dtIntelligenceEnabled?: boolean;
+}> = ({ onOpenHelp, onOpenSettings, aiOpen, onToggleAI, webApps, timeframeRaw, onChangeTimeframe, dtOpen, onDtToggle, dtIntelligenceEnabled }) => {
   const {
     webAppFilter, setWebAppFilter,
     refreshIntervalMs, setRefreshIntervalMs,
@@ -451,6 +455,10 @@ const AppHeader: React.FC<{
           </Select>
         </div>
 
+        {dtIntelligenceEnabled && (
+          <DTIntelligenceButton open={dtOpen ?? false} onToggle={onDtToggle ?? (() => {})} />
+        )}
+
         <button
           onClick={onToggleAI}
           title="AI Insights"
@@ -741,7 +749,7 @@ const AppHeader: React.FC<{
 // Settings panel — tab visibility toggles + perf budgets
 // ---------------------------------------------------------------------------
 const SettingsSheet: React.FC<{ show: boolean; onDismiss: () => void }> = ({ show, onDismiss }) => {
-  const { tabVisibility, setTabVisibility, toggleTab, resetTabVisibility, budgets, setBudgets, gradeWeights, setGradeWeights, subTabVisibility, toggleSubTab, industry, setIndustry } = useSettings();
+  const { tabVisibility, setTabVisibility, toggleTab, resetTabVisibility, budgets, setBudgets, gradeWeights, setGradeWeights, subTabVisibility, toggleSubTab, industry, setIndustry, dtIntelligenceEnabled, setDtIntelligenceEnabled } = useSettings();
   const visibleCount = ALL_TABS.filter(t => tabVisibility[t] !== false).length;
 
   return (
@@ -856,6 +864,31 @@ const SettingsSheet: React.FC<{ show: boolean; onDismiss: () => void }> = ({ sho
           </div>
         </div>
 
+        {/* Dynatrace Intelligence */}
+        <div style={{ marginBottom: 18, border: "1px solid rgba(165,110,255,0.25)", borderRadius: 8, overflow: "hidden" }}>
+          <div style={{ padding: "10px 12px", background: "rgba(165,110,255,0.06)", borderBottom: "1px solid rgba(165,110,255,0.18)" }}>
+            <Strong style={{ fontSize: 13 }}>Dynatrace Intelligence</Strong>
+            <Text style={{ fontSize: 11, opacity: 0.65, display: "block", marginTop: 2 }}>
+              Enable generative AI analysis via Davis CoPilot. Requires the <code>davis-copilot:conversations:execute</code> scope.
+            </Text>
+          </div>
+          <div style={{ padding: "12px 12px" }}>
+            <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "8px 0" }}>
+              <span style={{ flex: 1, fontSize: 13 }}>Dynatrace Intelligence</span>
+              <label style={{ position: "relative", display: "inline-block", width: 44, height: 24 }}>
+                <input type="checkbox" checked={dtIntelligenceEnabled}
+                  onChange={(e) => setDtIntelligenceEnabled(e.target.checked)}
+                  style={{ opacity: 0, width: 0, height: 0 }} />
+                <span style={{ position: "absolute", cursor: "pointer", top: 0, left: 0, right: 0, bottom: 0, borderRadius: 24,
+                  background: dtIntelligenceEnabled ? "#7c3aed" : "rgba(255,255,255,0.15)", transition: "0.3s" }}>
+                  <span style={{ position: "absolute", height: 18, width: 18, left: dtIntelligenceEnabled ? 22 : 3, bottom: 3,
+                    borderRadius: "50%", background: "white", transition: "0.3s" }} />
+                </span>
+              </label>
+            </div>
+          </div>
+        </div>
+
         {/* Grade weights */}
         {(() => {
           const total = Object.values(gradeWeights).reduce((a, v) => a + (Number(v) || 0), 0);
@@ -956,11 +989,13 @@ const SettingsSheet: React.FC<{ show: boolean; onDismiss: () => void }> = ({ sho
 // Main shell
 // ---------------------------------------------------------------------------
 const AppInner: React.FC = () => {
-  const { tabVisibility, setTabVisibility, timeframeDays, setTimeframeDays, webAppFilter, refreshIntervalMs } = useSettings();
+  const { tabVisibility, setTabVisibility, timeframeDays, setTimeframeDays, webAppFilter, refreshIntervalMs, dtIntelligenceEnabled, industry } = useSettings();
   const [tab, setTab] = useState<number>(0);
+  const [navFlowsSubTab, setNavFlowsSubTab] = useState<string>("paths");
   const [showHelp, setShowHelp] = useState(false);
   const [showSettings, setShowSettings] = useState(false);
   const [aiOpen, setAiOpen] = useState(false);
+  const [dtOpen, setDtOpen] = useState(false);
   // Initialize from persisted timeframeDays so the gap-fill has valid absolute
   // dates on first render — without this, timeframeRaw stays null until the
   // user actively clicks the TimeframeSelector, leaving the bucket count driven
@@ -1183,6 +1218,11 @@ const AppInner: React.FC = () => {
     if (tab >= visibleTabs.length && visibleTabs.length > 0) setTab(0);
   }, [visibleTabs.length]);
 
+  const currentTabName = visibleTabs[tab] ?? "";
+  const activeTabKey = currentTabName === "Navigation & Flows"
+    ? `Navigation & Flows:${navFlowsSubTab}`
+    : currentTabName;
+
   // ---- Shared Time-Lapse metrics publisher ----
   // When TL is enabled, fetch per-bucket shared metrics and publish to context
   // so every tab can see the same bucket cursor + hotness strip renders.
@@ -1289,6 +1329,83 @@ const AppInner: React.FC = () => {
 
   const aiContextValue = useMemo(() => ({ open: aiOpen, close: () => setAiOpen(false) }), [aiOpen]);
 
+  const buildDTPrompt = useCallback((): { text: string; contextData: string } => {
+    const ctx = `App: Dynatrace Frontend Overview\nIndustry: ${industry || "general"}\nWeb apps monitored: ${webApps.length > 0 ? webApps.length : "N/A"}\nActive view: ${activeTabKey}`;
+    switch (activeTabKey) {
+      case "Executive Summary":
+        return {
+          text: `Provide an executive summary of frontend web application fleet health. Summarize overall Core Web Vitals compliance, error rates, and Apdex across the monitored fleet. Identify the single most urgent issue affecting user experience and give the top 3 actions for immediate improvement. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Performance Overview":
+        return {
+          text: `Analyze the performance overview of the monitored web application fleet. Focus on LCP, INP, CLS, and TTFB compliance rates across apps, identify which vitals have the worst pass rates, and recommend the highest-ROI performance improvements. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Opportunity Matrix":
+        return {
+          text: `Analyze the opportunity matrix for the monitored web application fleet. Identify and rank the top optimization opportunities by user impact and implementation effort. Prioritize quick wins and high-impact improvements across performance, errors, and user experience. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Errors & Reliability":
+        return {
+          text: `Analyze error patterns and reliability issues across the monitored web application fleet. Identify the most frequent error types, highest-impact failure patterns, and pages or user flows most affected. Recommend the top actions to reduce error rates and improve reliability. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Navigation & Flows":
+      case "Navigation & Flows:paths":
+        return {
+          text: `Analyze user navigation path patterns across the monitored web applications. Identify the most common navigation sequences, drop-off points, and opportunities to optimize user journeys. Recommend improvements to navigation structure that would increase engagement and conversion. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Navigation & Flows:sankey":
+        return {
+          text: `Analyze user flow data for the monitored web applications using a flow visualization perspective. Identify the highest-volume paths, major exit points, and unexpected flow patterns. Recommend changes to reduce exits and guide users toward key conversion goals. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Navigation & Flows:geo":
+        return {
+          text: `Analyze the geographic distribution of user performance across the monitored web application fleet. Identify regions with degraded Core Web Vitals or high error rates, and recommend CDN, caching, or infrastructure changes to improve performance for underserved regions. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Navigation & Flows:maps":
+        return {
+          text: `Analyze geographic coverage and performance distribution across the monitored web application fleet. Identify regions with low traffic coverage or poor performance and recommend strategies to expand reach and improve the user experience in those areas. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Navigation & Flows:replay":
+        return {
+          text: `Analyze session replay patterns for the monitored web applications. Identify common user struggle patterns such as rage clicks, dead clicks, and navigation dead-ends. Recommend UX and frontend fixes to reduce friction and improve task completion rates. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Cost & Ranking":
+        return {
+          text: `Analyze the performance cost analysis and app rankings for the monitored web application fleet. Identify which apps have the highest performance debt, worst user experience scores, and greatest opportunity for improvement relative to their traffic volume. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Perf Budgets":
+        return {
+          text: `Analyze performance budget compliance across the monitored web application fleet. Identify which apps and pages are exceeding their Core Web Vitals budgets, the magnitude of violations, and the most impactful remediations to bring them into compliance. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Hyperlyzer":
+        return {
+          text: `Perform a deep cross-dimensional analysis of the monitored web application fleet. Correlate performance metrics, error rates, user behavior, and geographic data to surface non-obvious patterns and root causes. Identify the highest-leverage improvement opportunities that span multiple dimensions. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      case "Action Backlog":
+        return {
+          text: `Analyze the prioritized action backlog for the monitored web application fleet. Summarize the most critical pending actions, their potential impact on user experience and business outcomes, and recommend the optimal sequencing for implementation. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+      default:
+        return {
+          text: `Analyze the current view of the Dynatrace Frontend Overview application. Provide key insights about web application performance, user experience, and reliability. Identify the most urgent issues and top 3 recommended actions. Respond in JSON with summary, insights, recommendations.`,
+          contextData: ctx,
+        };
+    }
+  }, [activeTabKey, webApps.length, industry]);
+
   const anchor = timeframeAnchorMs(timeframeRaw);
   const tfDurMs = timeframeDays * 86400000;
   const fromMs = (anchor ?? Date.now()) - tfDurMs;
@@ -1302,6 +1419,7 @@ const AppInner: React.FC = () => {
   }, [setTimeframeDays]);
 
   return (
+    <DTIntelligenceContext.Provider value={{ open: dtOpen, close: () => setDtOpen(false), activeTabKey }}>
     <AIInsightsContext.Provider value={aiContextValue}>
       <AppHeader
         onOpenHelp={() => setShowHelp(true)}
@@ -1311,7 +1429,11 @@ const AppInner: React.FC = () => {
         webApps={webApps}
         timeframeRaw={timeframeRaw}
         onChangeTimeframe={handleTimeframeChange}
+        dtOpen={dtOpen}
+        onDtToggle={() => setDtOpen((v) => !v)}
+        dtIntelligenceEnabled={dtIntelligenceEnabled}
       />
+      {dtIntelligenceEnabled && <DTIWrapper buildPrompt={buildDTPrompt} />}
       <ForecastProvider value={openForecast}>
         <KpiMenuContext.Provider value={kpiMenuContextValue}>
         <CorrelationsContext.Provider value={correlationsCtxValue}>
@@ -1327,7 +1449,9 @@ const AppInner: React.FC = () => {
                 const Comp = TAB_COMPONENTS[name];
                 return (
                   <Tab key={name} title={name}>
-                    {Comp ? <Comp /> : <Paragraph>Unknown tab</Paragraph>}
+                    {name === "Navigation & Flows"
+                      ? <NavigationFlowsTab onSubTabChange={setNavFlowsSubTab} />
+                      : Comp ? <Comp /> : <Paragraph>Unknown tab</Paragraph>}
                   </Tab>
                 );
               })}
@@ -1482,8 +1606,14 @@ const AppInner: React.FC = () => {
         />
       )}
     </AIInsightsContext.Provider>
+    </DTIntelligenceContext.Provider>
   );
 };
+
+function DTIWrapper({ buildPrompt }: { buildPrompt: () => { text: string; contextData: string } }) {
+  const { panel } = useDTIntelligence(buildPrompt);
+  return <>{panel}</>;
+}
 
 export const App: React.FC = () => {
   return (
